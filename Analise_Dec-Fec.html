@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard DEC/FEC — Ocorrências do Mês.</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&display=swap");
+
+      :root {
+        --verde: #00a443;
+        --vdark: #00402a;
+        --vdarker: #002015;
+        --azul: #0da9ff;
+        --laranja: #ff9c1a;
+        --bg: #002015;
+        --card: #00402a;
+        --borda: rgba(0, 164, 67, 0.22);
+        --texto: #fff5ec;
+        --dim: #d8cfc7;
+        --grid: rgba(0, 164, 67, 0.1);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Barlow", sans-serif;
+        background: var(--bg);
+        color: var(--texto);
+        padding: 10px;
+        min-height: 100vh;
+      }
+
+      /* ── UPLOAD ── */
+      #upload-screen {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 82vh;
+        gap: 20px;
+      }
+
+      #upload-screen h1 {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--verde);
+        text-align: center;
+      }
+
+      #upload-screen p {
+        color: var(--dim);
+        text-align: center;
+      }
+
+      .upload-box {
+        border: 2px dashed var(--verde);
+        border-radius: 16px;
+        padding: 44px 64px;
+        text-align: center;
+        cursor: pointer;
+        transition: background 0.2s;
+        background: rgba(0, 164, 67, 0.04);
+      }
+
+      .upload-box:hover {
+        background: rgba(0, 164, 67, 0.12);
+      }
+
+      .upload-box svg {
+        color: var(--verde);
+        margin-bottom: 10px;
+      }
+
+      .upload-box span {
+        display: block;
+        color: var(--verde);
+        font-weight: 600;
+        font-size: 1.1rem;
+      }
+
+      .upload-box small {
+        color: var(--dim);
+        font-size: 0.85rem;
+      }
+
+      #file-input {
+        display: none;
+      }
+
+      /* ── HEADER ── */
+      #dashboard {
+        display: none;
+      }
+
+      .dash-header {
+        text-align: center;
+        padding: 7px 0 9px;
+        border-bottom: 3px solid var(--verde);
+        margin-bottom: 9px;
+        position: relative;
+      }
+
+      .dash-header h1 {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 1.55rem;
+        font-weight: 800;
+        color: var(--verde);
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+
+      .dash-header .sub {
+        font-size: 0.72rem;
+        color: var(--dim);
+        margin-top: 2px;
+      }
+
+      .header-btns {
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        gap: 6px;
+      }
+
+      .btn {
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: "Barlow", sans-serif;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 5px 12px;
+        border: 1px solid;
+        transition: all 0.2s;
+      }
+
+      .btn-novo {
+        background: rgba(0, 164, 67, 0.1);
+        border-color: var(--verde);
+        color: var(--verde);
+      }
+
+      .btn-novo:hover {
+        background: rgba(0, 164, 67, 0.22);
+      }
+
+      .btn-foto {
+        background: var(--laranja);
+        border-color: var(--laranja);
+        color: #002015;
+      }
+
+      .btn-foto:hover {
+        background: #e08800;
+      }
+
+      /* ── KPIs ── */
+      .kpi-strip {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 7px;
+        margin-bottom: 9px;
+      }
+
+      .kpi {
+        background: var(--card);
+        border: 1px solid var(--borda);
+        border-left: 4px solid var(--verde);
+        border-radius: 10px;
+        padding: 8px 11px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .kpi-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        flex-shrink: 0;
+      }
+
+      .kpi-val {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 1.4rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      .kpi-lbl {
+        font-size: 0.6rem;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+      }
+
+      /* ── LAYOUT ── */
+      .row {
+        display: grid;
+        gap: 7px;
+        margin-bottom: 7px;
+      }
+
+      .r1 {
+        grid-template-columns: 2fr 1fr 1fr;
+      }
+
+      .r2 {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+
+      .r3 {
+        grid-template-columns: 1.8fr 1fr;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--borda);
+        border-radius: 10px;
+        padding: 9px 11px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--verde), var(--azul));
+        border-radius: 10px 10px 0 0;
+      }
+
+      .card-title {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--laranja);
+        text-transform: uppercase;
+        letter-spacing: 0.9px;
+        margin-bottom: 6px;
+      }
+
+      canvas {
+        display: block;
+      }
+
+      /* ── TIPO EQUIP — mini barras ── */
+      .tipo-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .tipo-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .tipo-name {
+        font-size: 0.63rem;
+        color: var(--dim);
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .tipo-bar-wrap {
+        width: 110px;
+        height: 10px;
+        background: rgba(255, 255, 255, 0.07);
+        border-radius: 3px;
+        flex-shrink: 0;
+      }
+
+      .tipo-bar-fill {
+        height: 100%;
+        border-radius: 3px;
+        background: var(--verde);
+      }
+
+      .tipo-val {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--texto);
+        width: 26px;
+        text-align: right;
+        flex-shrink: 0;
+      }
+
+      .tipo-pct {
+        font-size: 0.6rem;
+        color: var(--dim);
+        width: 28px;
+        text-align: right;
+        flex-shrink: 0;
+      }
+
+      /* ── RANKING ── */
+      .rank-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.67rem;
+      }
+
+      .rank-table th {
+        color: var(--laranja);
+        font-weight: 600;
+        text-align: left;
+        padding: 2px 4px;
+        border-bottom: 1px solid var(--borda);
+        font-size: 0.63rem;
+      }
+
+      .rank-table td {
+        padding: 2px 4px;
+        border-bottom: 1px solid rgba(0, 164, 67, 0.08);
+        color: var(--texto);
+      }
+
+      .rank-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .rank-table .num {
+        text-align: right;
+        font-family: "Barlow Condensed", sans-serif;
+        font-weight: 600;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 1px 5px;
+        border-radius: 3px;
+        font-size: 0.6rem;
+        font-weight: 700;
+        background: rgba(0, 164, 67, 0.18);
+        color: var(--verde);
+      }
+
+      .badge-hi {
+        background: rgba(255, 156, 26, 0.2) !important;
+        color: var(--laranja) !important;
+      }
+
+      /* ── HEATMAP ── */
+      .heat-wrap {
+        margin-top: 4px;
+      }
+
+      .heat-grid {
+        display: grid;
+        grid-template-columns: repeat(24, 1fr);
+        gap: 2px;
+      }
+
+      .heat-cell {
+        height: 22px;
+        border-radius: 3px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.5rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      .heat-lbl {
+        display: grid;
+        grid-template-columns: repeat(24, 1fr);
+        gap: 2px;
+        margin-top: 2px;
+      }
+
+      .heat-lbl span {
+        font-size: 0.5rem;
+        color: var(--dim);
+        text-align: center;
+      }
+
+      /* ── CAUSA PILLS (inline mini stats) ── */
+      .causa-pills {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .causa-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .causa-name {
+        font-size: 0.63rem;
+        color: var(--dim);
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .causa-bar-wrap {
+        width: 80px;
+        height: 8px;
+        background: rgba(255, 255, 255, 0.07);
+        border-radius: 3px;
+        flex-shrink: 0;
+      }
+
+      .causa-bar-fill {
+        height: 100%;
+        border-radius: 3px;
+      }
+
+      .causa-num {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--texto);
+        width: 22px;
+        text-align: right;
+        flex-shrink: 0;
+      }
+
+      @media print {
+        body {
+          background: #fff;
+          color: #000;
+          padding: 0;
+        }
+
+        .card {
+          background: #f5f5f5;
+          border: 1px solid #ccc;
+        }
+
+        .header-btns {
+          display: none;
+        }
+
+        .dash-header h1 {
+          color: #00402a;
+        }
+
+        .card-title {
+          color: #00402a;
+        }
+
+        .kpi {
+          background: #fff5ec;
+          border-color: #ccc;
+        }
+
+        .kpi-lbl {
+          color: #555;
+        }
+
+        #upload-screen {
+          display: none !important;
+        }
+
+        #dashboard {
+          display: block !important;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- UPLOAD -->
+    <div id="upload-screen">
+      <h1>⚡ Dashboard DEC/FEC — Ocorrências</h1>
+      <p>Carregue a planilha de ocorrências do mês para gerar o dashboard</p>
+      <div
+        class="upload-box"
+        onclick="document.getElementById('file-input').click()"
+      >
+        <svg
+          width="46"
+          height="46"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        <span>Clique para selecionar o arquivo</span>
+        <small>.xlsx ou .xls</small>
+      </div>
+      <input
+        type="file"
+        id="file-input"
+        accept=".xlsx,.xls"
+        onchange="loadFile(event)"
+      />
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard">
+      <div class="dash-header">
+        <div class="header-btns">
+          <button class="btn btn-foto" onclick="captura()">
+            📷 Salvar Imagem
+          </button>
+          <button class="btn btn-novo" onclick="reset()">↩ Nova Base</button>
+        </div>
+        <h1>Dashboard DEC/FEC — Ocorrências do Mês</h1>
+        <div class="sub" id="sub"></div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kpi-icon" style="background: rgba(0, 164, 67, 0.18)">
+            ⚡
+          </div>
+          <div>
+            <div class="kpi-val" style="color: var(--verde)" id="k-oc">—</div>
+            <div class="kpi-lbl">Total OCs</div>
+          </div>
+        </div>
+        <div class="kpi" style="border-left-color: var(--laranja)">
+          <div class="kpi-icon" style="background: rgba(255, 156, 26, 0.15)">
+            👥
+          </div>
+          <div>
+            <div class="kpi-val" style="color: var(--laranja)" id="k-chi">
+              —
+            </div>
+            <div class="kpi-lbl">CHI Acumulado</div>
+          </div>
+        </div>
+        <div class="kpi" style="border-left-color: var(--azul)">
+          <div class="kpi-icon" style="background: rgba(13, 169, 255, 0.15)">
+            ⏱️
+          </div>
+          <div>
+            <div class="kpi-val" style="color: var(--azul)" id="k-dur">—</div>
+            <div class="kpi-lbl">Duração Média (h)</div>
+          </div>
+        </div>
+        <div class="kpi" style="border-left-color: #5cd68a">
+          <div class="kpi-icon" style="background: rgba(92, 214, 138, 0.12)">
+            🔌
+          </div>
+          <div>
+            <div class="kpi-val" style="color: #5cd68a" id="k-alim">—</div>
+            <div class="kpi-lbl">Alimentadores</div>
+          </div>
+        </div>
+        <div class="kpi" style="border-left-color: #ffbe5c">
+          <div class="kpi-icon" style="background: rgba(255, 190, 92, 0.12)">
+            🔥
+          </div>
+          <div>
+            <div class="kpi-val" style="color: #ffbe5c" id="k-maior">—</div>
+            <div class="kpi-lbl">Maior CHI (único)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 1: Linha diária | Causas barras horiz | Tipo equip mini -->
+      <div class="row r1">
+        <div class="card">
+          <div class="card-title">OCs por Dia do Mês</div>
+          <canvas id="c-dia" height="118"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Top Causas — Qtd. OCs</div>
+          <div class="causa-pills" id="causa-pills"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Tipo de Equipamento</div>
+          <div class="tipo-list" id="tipo-list"></div>
+        </div>
+      </div>
+
+      <!-- ROW 2: CHI por alim | OCs por alim | Duração por causa -->
+      <div class="row r2">
+        <div class="card">
+          <div class="card-title">Top 8 Alimentadores — CHI Total</div>
+          <canvas id="c-chi-alim" height="118"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Top 8 Alimentadores — Qtd. OCs</div>
+          <canvas id="c-alim-oc" height="118"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Duração Média por Causa (h)</div>
+          <canvas id="c-dur-causa" height="118"></canvas>
+        </div>
+      </div>
+
+      <!-- ROW 3: Heatmap hora | Ranking -->
+      <div class="row r3">
+        <div class="card">
+          <div class="card-title">
+            Distribuição Horária das OCs — Mapa de Calor
+          </div>
+          <div class="heat-wrap">
+            <div class="heat-grid" id="heat-grid"></div>
+            <div class="heat-lbl" id="heat-lbl"></div>
+          </div>
+          <canvas id="c-hora" height="80" style="margin-top: 8px"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            Ranking — Alimentadores por CHI &amp; OCs
+          </div>
+          <table class="rank-table" id="t-rank"></table>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const PALETTE = [
+        "#00A443",
+        "#FF9C1A",
+        "#0DA9FF",
+        "#5cd68a",
+        "#ffbe5c",
+        "#7fd6ff",
+        "#FFF5EC",
+        "#D8CFC7",
+      ];
+      const BG = "#002015",
+        DIM = "#D8CFC7",
+        GRID = "rgba(0,164,67,0.1)";
+      let charts = {};
+
+      async function captura() {
+        const btn = document.querySelector(".btn-foto");
+        btn.textContent = "⏳ Gerando…";
+        btn.disabled = true;
+        try {
+          const cv = await html2canvas(document.getElementById("dashboard"), {
+            backgroundColor: "#002015",
+            scale: 2,
+            useCORS: true,
+            logging: false,
+          });
+          const a = document.createElement("a");
+          a.download = `dec_fec_${new Date().toISOString().slice(0, 10)}.png`;
+          a.href = cv.toDataURL("image/png");
+          a.click();
+        } catch (e) {
+          alert("Erro ao gerar imagem.");
+        }
+        btn.textContent = "📷 Salvar Imagem";
+        btn.disabled = false;
+      }
+
+      function reset() {
+        Object.values(charts).forEach((c) => c.destroy());
+        charts = {};
+        document.getElementById("dashboard").style.display = "none";
+        document.getElementById("upload-screen").style.display = "flex";
+        document.getElementById("file-input").value = "";
+      }
+
+      function loadFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const wb = XLSX.read(ev.target.result, {
+            type: "array",
+            cellDates: true,
+          });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const raw = XLSX.utils.sheet_to_json(ws, { range: 1 });
+          const MAP = {
+            OC_ID: "OC_ID",
+            DEC_OC: "DEC_OC",
+            DURAÇÃO: "DURAÇÃO",
+            CHI: "CHI",
+            ALIMENTADOR: "ALIMENTADOR",
+            EQUIPAMENTO: "EQUIPAMENTO",
+            TIPO: "TIPO",
+            INÍCIO: "INÍCIO",
+            INICIO: "INÍCIO",
+            CAUSA: "CAUSA",
+          };
+          const data = raw.map((r) => {
+            const o = {};
+            Object.entries(r).forEach(([k, v]) => {
+              const nk = MAP[k.trim().toUpperCase()] || k;
+              o[nk] = v;
+            });
+            return o;
+          });
+          buildDash(data, file.name);
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function pd(v) {
+        if (!v) return null;
+        if (v instanceof Date) return v;
+        const d = new Date(v);
+        return isNaN(d) ? null : d;
+      }
+
+      function buildDash(data, fname) {
+        document.getElementById("upload-screen").style.display = "none";
+        document.getElementById("dashboard").style.display = "block";
+
+        data.forEach((r) => {
+          const d = pd(r["INÍCIO"]);
+          r._d = d;
+          r._day = d ? d.getDate() : null;
+          r._hour = d ? d.getHours() : null;
+          r._dur = parseFloat(r["DURAÇÃO"]) || 0;
+          r._chi = parseInt(r["CHI"]) || 0;
+        });
+
+        const total = data.length;
+        const chiTot = data.reduce((s, r) => s + r._chi, 0);
+        const durMed = (data.reduce((s, r) => s + r._dur, 0) / total).toFixed(
+          1,
+        );
+        const alims = new Set(data.map((r) => r["ALIMENTADOR"])).size;
+        const maiorCHI = Math.max(...data.map((r) => r._chi));
+        const datas = data
+          .map((r) => r._d)
+          .filter(Boolean)
+          .sort((a, b) => a - b);
+        const per = datas.length
+          ? `${fmt(datas[0])} — ${fmt(datas[datas.length - 1])}`
+          : "";
+        document.getElementById("sub").textContent =
+          `Base: ${fname} · ${total} ocorrências · ${per}`;
+        document.getElementById("k-oc").textContent = total;
+        document.getElementById("k-chi").textContent =
+          chiTot.toLocaleString("pt-BR");
+        document.getElementById("k-dur").textContent = durMed;
+        document.getElementById("k-alim").textContent = alims;
+        document.getElementById("k-maior").textContent =
+          maiorCHI.toLocaleString("pt-BR");
+
+        // ── OC por dia — gráfico de linha com área ──
+        const byDay = {};
+        data.forEach((r) => {
+          if (r._day) byDay[r._day] = (byDay[r._day] || 0) + 1;
+        });
+        const dayKeys = Object.keys(byDay)
+          .map(Number)
+          .sort((a, b) => a - b);
+        mkLine(
+          "c-dia",
+          dayKeys.map((d) => String(d).padStart(2, "0")),
+          dayKeys.map((d) => byDay[d]),
+        );
+
+        // ── Causas — mini barras horizontais HTML ──
+        const byCausa = {};
+        data.forEach((r) => {
+          const k = (r["CAUSA"] || "N/I").trim();
+          byCausa[k] = (byCausa[k] || 0) + 1;
+        });
+        const causaArr = Object.entries(byCausa).sort((a, b) => b[1] - a[1]);
+        const maxCausa = causaArr[0][1];
+        const causaColors = [
+          "#00A443",
+          "#FF9C1A",
+          "#0DA9FF",
+          "#5cd68a",
+          "#ffbe5c",
+          "#7fd6ff",
+          "#FFF5EC",
+          "#D8CFC7",
+        ];
+        const cp = document.getElementById("causa-pills");
+        cp.innerHTML = "";
+        causaArr.slice(0, 9).forEach(([nome, cnt], i) => {
+          const pct = ((cnt / maxCausa) * 100).toFixed(1);
+          const cor = causaColors[i % causaColors.length];
+          cp.innerHTML += `<div class="causa-row">
+      <div class="causa-name" title="${nome}">${nome}</div>
+      <div class="causa-bar-wrap"><div class="causa-bar-fill" style="width:${pct}%;background:${cor}"></div></div>
+      <div class="causa-num">${cnt}</div>
+    </div>`;
+        });
+
+        // ── Tipo de Equipamento — mini barras HTML compactas ──
+        const byTipo = {};
+        data.forEach((r) => {
+          const k = (r["TIPO"] || "N/I").trim();
+          byTipo[k] = (byTipo[k] || 0) + 1;
+        });
+        const tipoArr = Object.entries(byTipo).sort((a, b) => b[1] - a[1]);
+        const maxTipo = tipoArr[0][1];
+        const tipoColors = [
+          "#00A443",
+          "#FF9C1A",
+          "#0DA9FF",
+          "#5cd68a",
+          "#ffbe5c",
+        ];
+        const tl = document.getElementById("tipo-list");
+        tl.innerHTML = "";
+        tipoArr.forEach(([nome, cnt], i) => {
+          const pct = ((cnt / maxTipo) * 100).toFixed(1);
+          const pcttxt = ((cnt / total) * 100).toFixed(0) + "%";
+          const cor = tipoColors[i % tipoColors.length];
+          tl.innerHTML += `<div class="tipo-row">
+      <div class="tipo-name" title="${nome}">${nome}</div>
+      <div class="tipo-bar-wrap"><div class="tipo-bar-fill" style="width:${pct}%;background:${cor}"></div></div>
+      <div class="tipo-val">${cnt}</div>
+      <div class="tipo-pct">${pcttxt}</div>
+    </div>`;
+        });
+
+        // ── CHI por alimentador — barras horizontais ──
+        const byAlimCHI = {};
+        data.forEach((r) => {
+          const k = r["ALIMENTADOR"] || "N/I";
+          byAlimCHI[k] = (byAlimCHI[k] || 0) + r._chi;
+        });
+        const top8chi = Object.entries(byAlimCHI)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8);
+        mkHorizBar(
+          "c-chi-alim",
+          top8chi.map((x) => x[0]),
+          top8chi.map((x) => x[1]),
+          "#FF9C1A",
+        );
+
+        // ── OC por alimentador — barras verticais coloridas ──
+        const byAlimOC = {};
+        data.forEach((r) => {
+          const k = r["ALIMENTADOR"] || "N/I";
+          byAlimOC[k] = (byAlimOC[k] || 0) + 1;
+        });
+        const top8oc = Object.entries(byAlimOC)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8);
+        mkBarMulti(
+          "c-alim-oc",
+          top8oc.map((x) => x[0]),
+          top8oc.map((x) => x[1]),
+        );
+
+        // ── Duração média por causa — barras horizontais ──
+        const durBC = {},
+          cntBC = {};
+        data.forEach((r) => {
+          const k = (r["CAUSA"] || "N/I").trim();
+          durBC[k] = (durBC[k] || 0) + r._dur;
+          cntBC[k] = (cntBC[k] || 0) + 1;
+        });
+        const durArr = Object.entries(durBC)
+          .map(([k, v]) => [k, +(v / cntBC[k]).toFixed(1)])
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 7);
+        mkHorizBar(
+          "c-dur-causa",
+          durArr.map((x) => x[0]),
+          durArr.map((x) => x[1]),
+          "#0DA9FF",
+        );
+
+        // ── Heatmap hora ──
+        const byHour = {};
+        for (let h = 0; h < 24; h++) byHour[h] = 0;
+        data.forEach((r) => {
+          if (r._hour !== null) byHour[r._hour]++;
+        });
+        const hMax = Math.max(...Object.values(byHour));
+        const hg = document.getElementById("heat-grid"),
+          hl = document.getElementById("heat-lbl");
+        hg.innerHTML = "";
+        hl.innerHTML = "";
+        for (let h = 0; h < 24; h++) {
+          const v = byHour[h],
+            pct = hMax > 0 ? v / hMax : 0;
+          const rr = Math.round(pct * 255),
+            gg = Math.round(164 * (1 - pct)),
+            bb = Math.round(67 * (1 - pct * 0.6));
+          const alfa = 0.2 + pct * 0.8;
+          hg.innerHTML += `<div class="heat-cell" style="background:rgba(${rr},${gg},${bb},${alfa.toFixed(2)})" title="${h}h: ${v} OCs">${v || ""}</div>`;
+          hl.innerHTML += `<span>${String(h).padStart(2, "0")}</span>`;
+        }
+        // Gráfico de linha por hora (embaixo do heatmap)
+        mkLineSmall(
+          "c-hora",
+          Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")),
+          Array.from({ length: 24 }, (_, h) => byHour[h]),
+        );
+
+        // ── Ranking ──
+        const rankData = Object.entries(byAlimOC)
+          .map(([alim, oc]) => ({ alim, oc, chi: byAlimCHI[alim] || 0 }))
+          .sort((a, b) => b.chi - a.chi)
+          .slice(0, 15);
+        const mxOC = Math.max(...rankData.map((r) => r.oc));
+        const mxCHI = Math.max(...rankData.map((r) => r.chi));
+        const tbl = document.getElementById("t-rank");
+        tbl.innerHTML = `<tr><th>#</th><th>Alimentador</th><th class="num">OCs</th><th class="num">CHI</th><th class="num">Dur.Méd</th></tr>`;
+        rankData.forEach((r, i) => {
+          const durAlim = (durBC[r.alim] || 0) / (cntBC[r.alim] || 1);
+          const hiOC = r.oc === mxOC ? " badge-hi" : "",
+            hiCHI = r.chi === mxCHI ? " badge-hi" : "";
+          tbl.innerHTML += `<tr>
+      <td style="color:var(--dim);font-size:.6rem">${i + 1}</td>
+      <td>${r.alim}</td>
+      <td class="num"><span class="badge${hiOC}">${r.oc}</span></td>
+      <td class="num"><span class="badge${hiCHI}">${r.chi.toLocaleString("pt-BR")}</span></td>
+      <td class="num" style="color:var(--dim)">${durAlim.toFixed(1)}h</td>
+    </tr>`;
+        });
+      }
+
+      function fmt(d) {
+        return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+
+      /* ── Builders ── */
+      function mkLine(id, labels, values) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                data: values,
+                borderColor: "#00A443",
+                backgroundColor: "rgba(0,164,67,0.12)",
+                pointBackgroundColor: "#00A443",
+                pointRadius: 3,
+                pointHoverRadius: 5,
+                fill: true,
+                tension: 0.35,
+                borderWidth: 2,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  title: ([c]) => `Dia ${c.label}`,
+                  label: (c) => `${c.raw} OCs`,
+                },
+              },
+            },
+            scales: {
+              x: {
+                ticks: { color: DIM, font: { size: 8 }, maxRotation: 0 },
+                grid: { color: GRID },
+              },
+              y: {
+                ticks: { color: DIM, font: { size: 8 } },
+                grid: { color: GRID },
+                beginAtZero: true,
+              },
+            },
+          },
+        });
+      }
+
+      function mkLineSmall(id, labels, values) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                data: values,
+                borderColor: "#0DA9FF",
+                backgroundColor: "rgba(13,169,255,0.08)",
+                pointRadius: 2,
+                fill: true,
+                tension: 0.4,
+                borderWidth: 1.5,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                ticks: { color: DIM, font: { size: 7.5 }, maxRotation: 0 },
+                grid: { color: GRID },
+              },
+              y: {
+                ticks: { color: DIM, font: { size: 8 } },
+                grid: { color: GRID },
+                beginAtZero: true,
+              },
+            },
+          },
+        });
+      }
+
+      function mkHorizBar(id, labels, values, color) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: labels.map((l) =>
+              l.length > 22 ? l.slice(0, 22) + "…" : l,
+            ),
+            datasets: [
+              { data: values, backgroundColor: color, borderRadius: 3 },
+            ],
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                ticks: { color: DIM, font: { size: 8 } },
+                grid: { color: GRID },
+                beginAtZero: true,
+              },
+              y: {
+                ticks: { color: DIM, font: { size: 8 } },
+                grid: { color: GRID },
+              },
+            },
+          },
+        });
+      }
+
+      function mkBarMulti(id, labels, values) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        const COLS = [
+          "#00A443",
+          "#FF9C1A",
+          "#0DA9FF",
+          "#5cd68a",
+          "#ffbe5c",
+          "#7fd6ff",
+          "#FFF5EC",
+          "#D8CFC7",
+        ];
+        charts[id] = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                data: values,
+                backgroundColor: labels.map((_, i) => COLS[i % COLS.length]),
+                borderRadius: 4,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                ticks: { color: DIM, font: { size: 7.5 }, maxRotation: 30 },
+                grid: { color: GRID },
+              },
+              y: {
+                ticks: { color: DIM, font: { size: 8 } },
+                grid: { color: GRID },
+                beginAtZero: true,
+              },
+            },
+          },
+        });
+      }
+    </script>
+  </body>
+</html>

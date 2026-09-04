@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dash Acompanhamento OC's UTD PIEDADE</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500;600&display=swap");
+
+      :root {
+        /* Cores principais da empresa */
+        --verde: #00a443;
+        --verde-dark: #00402a;
+        --verde-darker: #002015;
+        --azul: #0da9ff;
+        --laranja: #ff9c1a;
+        /* Cores secundárias */
+        --sec1: #00402a;
+        --sec2: #002015;
+        --sec3: #d8cfc7;
+        --sec4: #fff5ec;
+        /* UI */
+        --bg: #002015;
+        --bg-card: #00402a;
+        --borda: rgba(0, 164, 67, 0.25);
+        --texto: #fff5ec;
+        --texto-dim: #d8cfc7;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Barlow", sans-serif;
+        background: var(--bg);
+        color: var(--texto);
+        min-height: 100vh;
+        padding: 10px;
+      }
+
+      /* ── Upload screen ── */
+      #upload-screen {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 80vh;
+        gap: 20px;
+      }
+      #upload-screen h1 {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--verde);
+        text-align: center;
+        letter-spacing: 1px;
+      }
+      #upload-screen p {
+        color: var(--texto-dim);
+        text-align: center;
+      }
+      .upload-box {
+        border: 2px dashed var(--verde);
+        border-radius: 16px;
+        padding: 48px 64px;
+        text-align: center;
+        cursor: pointer;
+        transition: background 0.2s;
+        background: rgba(0, 164, 67, 0.04);
+      }
+      .upload-box:hover {
+        background: rgba(0, 164, 67, 0.12);
+      }
+      .upload-box svg {
+        color: var(--verde);
+        margin-bottom: 12px;
+      }
+      .upload-box span {
+        display: block;
+        color: var(--verde);
+        font-weight: 600;
+        font-size: 1.1rem;
+      }
+      .upload-box small {
+        color: var(--texto-dim);
+        font-size: 0.85rem;
+      }
+      #file-input {
+        display: none;
+      }
+
+      /* ── Dashboard ── */
+      #dashboard {
+        display: none;
+      }
+
+      .dash-header {
+        text-align: center;
+        padding: 8px 0 10px;
+        border-bottom: 3px solid var(--verde);
+        margin-bottom: 10px;
+        position: relative;
+      }
+      .dash-header h1 {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 1.55rem;
+        font-weight: 700;
+        color: var(--verde);
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      .dash-header .subtitle {
+        font-size: 0.75rem;
+        color: var(--texto-dim);
+        margin-top: 2px;
+      }
+      .header-btns {
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        gap: 6px;
+      }
+
+      .btn-action {
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: "Barlow", sans-serif;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        padding: 5px 12px;
+        transition: all 0.2s;
+        border: 1px solid;
+      }
+      .btn-reset {
+        background: rgba(0, 164, 67, 0.1);
+        border-color: var(--verde);
+        color: var(--verde);
+      }
+      .btn-reset:hover {
+        background: rgba(0, 164, 67, 0.22);
+      }
+      .btn-screenshot {
+        background: var(--laranja);
+        border-color: var(--laranja);
+        color: #002015;
+      }
+      .btn-screenshot:hover {
+        background: #e08800;
+        border-color: #e08800;
+      }
+
+      /* KPI strip */
+      .kpi-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .kpi-card {
+        background: var(--bg-card);
+        border: 1px solid var(--borda);
+        border-left: 4px solid var(--verde);
+        border-radius: 10px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .kpi-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        flex-shrink: 0;
+      }
+      .kpi-val {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .kpi-label {
+        font-size: 0.65rem;
+        color: var(--texto-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      /* Grid */
+      .grid-top {
+        display: grid;
+        grid-template-columns: 1fr 2fr 1fr;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .grid-bot {
+        display: grid;
+        grid-template-columns: 1.2fr 0.9fr 0.9fr;
+        gap: 8px;
+      }
+
+      .card {
+        background: var(--bg-card);
+        border: 1px solid var(--borda);
+        border-radius: 10px;
+        padding: 10px 12px;
+        position: relative;
+        overflow: hidden;
+      }
+      .card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--verde), var(--azul));
+        border-radius: 10px 10px 0 0;
+      }
+      .card-title {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--laranja);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 8px;
+      }
+
+      canvas {
+        display: block;
+      }
+
+      /* Equipe bars */
+      .equipe-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .equipe-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.72rem;
+      }
+      .equipe-name {
+        width: 52px;
+        color: var(--texto-dim);
+        flex-shrink: 0;
+        font-size: 0.68rem;
+      }
+      .bar-wrap {
+        flex: 1;
+        height: 14px;
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 4px;
+        overflow: hidden;
+        display: flex;
+      }
+      .bar-comp {
+        background: var(--verde);
+        height: 100%;
+        border-radius: 4px 0 0 4px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding-right: 3px;
+        font-size: 0.6rem;
+        font-weight: 600;
+        color: #fff;
+      }
+      .bar-incomp {
+        background: var(--laranja);
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding-right: 3px;
+        font-size: 0.6rem;
+        font-weight: 600;
+        color: #002015;
+      }
+      .equipe-total {
+        width: 22px;
+        text-align: right;
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--texto-dim);
+      }
+
+      .legend-row {
+        display: flex;
+        gap: 12px;
+        margin-top: 8px;
+        font-size: 0.68rem;
+        color: var(--texto-dim);
+      }
+      .leg-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        display: inline-block;
+        margin-right: 4px;
+      }
+
+      /* Print */
+      @media print {
+        body {
+          background: #fff;
+          color: #000;
+          padding: 0;
+        }
+        .card {
+          background: #f5f5f5;
+          border: 1px solid var(--sec3);
+        }
+        .card::before {
+          background: linear-gradient(90deg, var(--verde), var(--azul));
+        }
+        #upload-screen {
+          display: none !important;
+        }
+        #dashboard {
+          display: block !important;
+        }
+        .header-btns {
+          display: none;
+        }
+        .kpi-card {
+          background: var(--sec4);
+          border: 1px solid var(--sec3);
+          border-left: 4px solid var(--verde);
+        }
+        .kpi-val {
+          color: var(--verde-dark);
+        }
+        .kpi-label {
+          color: #555;
+        }
+        .card-title {
+          color: var(--verde-dark);
+        }
+        .dash-header h1 {
+          color: var(--verde-dark);
+        }
+        .equipe-name,
+        .equipe-total {
+          color: #555;
+        }
+        .dash-header {
+          border-bottom-color: var(--verde);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- UPLOAD SCREEN -->
+    <div id="upload-screen">
+      <h1>📊 Dashboard OC's UTD PIEDADE</h1>
+      <p>Carregue a base de dados Excel para gerar o dashboard</p>
+      <div
+        class="upload-box"
+        onclick="document.getElementById('file-input').click()"
+      >
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        <span>Clique para selecionar o arquivo</span>
+        <small>.xlsx ou .xls</small>
+      </div>
+      <input
+        type="file"
+        id="file-input"
+        accept=".xlsx,.xls"
+        onchange="loadFile(event)"
+      />
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard">
+      <div class="dash-header">
+        <div class="header-btns">
+          <button class="btn-action btn-screenshot" onclick="captureScreen()">
+            📷 Salvar Imagem
+          </button>
+          <button class="btn-action btn-reset" onclick="resetDash()">
+            ↩ Nova Base
+          </button>
+        </div>
+        <h1>Dash Acompanhamento OC's — UTD PIEDADE</h1>
+        <div class="subtitle" id="dash-subtitle"></div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background: rgba(0, 164, 67, 0.18)">
+            ✅
+          </div>
+          <div>
+            <div class="kpi-val" style="color: var(--verde)" id="kpi-completo">
+              —
+            </div>
+            <div class="kpi-label">OC Completas</div>
+          </div>
+        </div>
+        <div class="kpi-card" style="border-left-color: var(--laranja)">
+          <div class="kpi-icon" style="background: rgba(255, 156, 26, 0.18)">
+            ⚠️
+          </div>
+          <div>
+            <div
+              class="kpi-val"
+              style="color: var(--laranja)"
+              id="kpi-incompleto"
+            >
+              —
+            </div>
+            <div class="kpi-label">OC Incompletas</div>
+          </div>
+        </div>
+        <div class="kpi-card" style="border-left-color: var(--azul)">
+          <div class="kpi-icon" style="background: rgba(13, 169, 255, 0.15)">
+            📋
+          </div>
+          <div>
+            <div class="kpi-val" style="color: var(--azul)" id="kpi-total">
+              —
+            </div>
+            <div class="kpi-label">Total OC</div>
+          </div>
+        </div>
+        <div class="kpi-card" style="border-left-color: #fff5ec">
+          <div class="kpi-icon" style="background: rgba(255, 245, 236, 0.1)">
+            📈
+          </div>
+          <div>
+            <div class="kpi-val" style="color: var(--sec4)" id="kpi-taxa">
+              —
+            </div>
+            <div class="kpi-label">Taxa Conclusão</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top row -->
+      <div class="grid-top">
+        <div class="card">
+          <div class="card-title">Abrangência</div>
+          <canvas id="chart-abrang" height="160"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">OC por Equipe (Viatura)</div>
+          <div class="equipe-list" id="equipe-list"></div>
+          <div class="legend-row">
+            <span
+              ><span class="leg-dot" style="background: var(--verde)"></span
+              >Completo</span
+            >
+            <span
+              ><span class="leg-dot" style="background: var(--laranja)"></span
+              >Incompleto</span
+            >
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Top OC's Ofensoras</div>
+          <canvas id="chart-tipo" height="160"></canvas>
+        </div>
+      </div>
+
+      <!-- Bottom row -->
+      <div class="grid-bot">
+        <div class="card">
+          <div class="card-title">OC por Dia</div>
+          <canvas id="chart-dia" height="120"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Top 5 Bairros Ofensores</div>
+          <canvas id="chart-bairro" height="120"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Distribuição por Tipo</div>
+          <canvas id="chart-dist" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let charts = {};
+
+      /* ── Screenshot ── */
+      async function captureScreen() {
+        const btn = document.querySelector(".btn-screenshot");
+        btn.textContent = "⏳ Gerando...";
+        btn.disabled = true;
+        try {
+          const canvas = await html2canvas(
+            document.getElementById("dashboard"),
+            {
+              backgroundColor: "#002015",
+              scale: 2,
+              useCORS: true,
+              logging: false,
+            },
+          );
+          const link = document.createElement("a");
+          const now = new Date();
+          const ts = now.toISOString().slice(0, 10);
+          link.download = `dash_oc_piedade_${ts}.png`;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+        } catch (e) {
+          alert("Erro ao gerar imagem. Tente novamente.");
+        }
+        btn.textContent = "📷 Salvar Imagem";
+        btn.disabled = false;
+      }
+
+      function resetDash() {
+        Object.values(charts).forEach((c) => c.destroy());
+        charts = {};
+        document.getElementById("dashboard").style.display = "none";
+        document.getElementById("upload-screen").style.display = "flex";
+        document.getElementById("file-input").value = "";
+      }
+
+      function loadFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const wb = XLSX.read(ev.target.result, {
+            type: "array",
+            cellDates: true,
+          });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const data = XLSX.utils.sheet_to_json(ws);
+          buildDash(data, file.name);
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function buildDash(data, filename) {
+        document.getElementById("upload-screen").style.display = "none";
+        document.getElementById("dashboard").style.display = "block";
+
+        const parseDate = (v) => {
+          if (!v) return null;
+          if (v instanceof Date) return v;
+          const d = new Date(v);
+          return isNaN(d) ? null : d;
+        };
+
+        // KPIs
+        const completo = data.filter(
+          (r) => (r["Estado"] || "").toLowerCase() === "completo",
+        ).length;
+        const incompleto = data.length - completo;
+        const total = data.length;
+        document.getElementById("kpi-completo").textContent = completo;
+        document.getElementById("kpi-incompleto").textContent = incompleto;
+        document.getElementById("kpi-total").textContent = total;
+        document.getElementById("kpi-taxa").textContent =
+          Math.round((completo / total) * 100) + "%";
+        document.getElementById("dash-subtitle").textContent =
+          "Base: " + filename + " · " + total + " registros";
+
+        // Cores empresa para gráficos
+        const COR_VERDE = "#00A443";
+        const COR_AZUL = "#0DA9FF";
+        const COR_LARANJA = "#FF9C1A";
+        const COR_DARK = "#00402A";
+        const COR_BG = "#002015";
+        const COR_DIM = "#D8CFC7";
+        const PALETTE = [
+          COR_VERDE,
+          COR_LARANJA,
+          COR_AZUL,
+          "#FFF5EC",
+          "#D8CFC7",
+          "#00402A",
+        ];
+
+        // Abrangência pie
+        const abrangCount = {};
+        data.forEach((r) => {
+          const k = r["Abrangência"] || "N/I";
+          abrangCount[k] = (abrangCount[k] || 0) + 1;
+        });
+        buildPie("chart-abrang", abrangCount, PALETTE, COR_BG, COR_DIM);
+
+        // OC por Equipe
+        const equipeData = {};
+        data.forEach((r) => {
+          const v = r["Viatura"] || "N/I";
+          if (!equipeData[v]) equipeData[v] = { c: 0, i: 0 };
+          (r["Estado"] || "").toLowerCase() === "completo"
+            ? equipeData[v].c++
+            : equipeData[v].i++;
+        });
+        const sorted = Object.entries(equipeData).sort(
+          (a, b) => b[1].c + b[1].i - (a[1].c + a[1].i),
+        );
+        const maxTotal = Math.max(...sorted.map(([, v]) => v.c + v.i));
+        const list = document.getElementById("equipe-list");
+        list.innerHTML = "";
+        sorted.forEach(([name, val]) => {
+          const tot = val.c + val.i;
+          const pComp = ((val.c / maxTotal) * 100).toFixed(1);
+          const pInc = ((val.i / maxTotal) * 100).toFixed(1);
+          list.innerHTML += `
+      <div class="equipe-row">
+        <div class="equipe-name">${name}</div>
+        <div class="bar-wrap">
+          <div class="bar-comp" style="width:${pComp}%">${val.c > 0 ? val.c : ""}</div>
+          <div class="bar-incomp" style="width:${pInc}%">${val.i > 0 ? val.i : ""}</div>
+        </div>
+        <div class="equipe-total">${tot}</div>
+      </div>`;
+        });
+
+        // Tipo de Tarefa top 5 doughnut
+        const tipoCount = {};
+        data.forEach((r) => {
+          const k = r["Tipo de Tarefa"] || "Outros";
+          tipoCount[k] = (tipoCount[k] || 0) + 1;
+        });
+        const tipoSorted = Object.entries(tipoCount).sort(
+          (a, b) => b[1] - a[1],
+        );
+        const top5tipo = tipoSorted.slice(0, 5);
+        const outros = tipoSorted.slice(5).reduce((s, [, v]) => s + v, 0);
+        if (outros > 0) top5tipo.push(["Outros", outros]);
+        buildDoughnut(
+          "chart-tipo",
+          Object.fromEntries(top5tipo),
+          PALETTE,
+          COR_BG,
+          COR_DIM,
+        );
+
+        // OC por Dia
+        const dayCount = {};
+        data.forEach((r) => {
+          const d = parseDate(r["Data Fim Atribuição"]);
+          if (!d) return;
+          const key = d.toISOString().slice(0, 10);
+          dayCount[key] = (dayCount[key] || 0) + 1;
+        });
+        const days = Object.keys(dayCount).sort();
+        buildLine(
+          "chart-dia",
+          days.map((d) => {
+            const [, m, dd] = d.split("-");
+            return dd + "/" + m;
+          }),
+          days.map((k) => dayCount[k]),
+          COR_VERDE,
+          COR_DIM,
+          COR_BG,
+        );
+
+        // Top 5 Bairros
+        const bairroCount = {};
+        data.forEach((r) => {
+          const k = (r["Bairro"] || "N/I").trim().toUpperCase();
+          bairroCount[k] = (bairroCount[k] || 0) + 1;
+        });
+        const top5b = Object.entries(bairroCount)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5);
+        buildBar(
+          "chart-bairro",
+          Object.fromEntries(top5b),
+          COR_VERDE,
+          COR_DIM,
+          COR_BG,
+        );
+
+        // Distribuição por tipo horizontal
+        const top5dist = Object.fromEntries(tipoSorted.slice(0, 5));
+        buildHorizBar("chart-dist", top5dist, PALETTE, COR_DIM, COR_BG);
+      }
+
+      const GRID_COLOR = "rgba(0,164,67,0.12)";
+
+      function buildPie(id, data, colors, bg, dimColor) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: Object.keys(data),
+            datasets: [
+              {
+                data: Object.values(data),
+                backgroundColor: colors,
+                borderWidth: 2,
+                borderColor: bg,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: {
+                  color: dimColor,
+                  font: { size: 9 },
+                  padding: 7,
+                  boxWidth: 10,
+                },
+              },
+              tooltip: {
+                callbacks: {
+                  label: (c) =>
+                    ` ${c.label}: ${c.raw} (${Math.round((c.raw / c.dataset.data.reduce((a, b) => a + b, 0)) * 100)}%)`,
+                },
+              },
+            },
+          },
+        });
+      }
+
+      function buildDoughnut(id, data, colors, bg, dimColor) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: Object.keys(data),
+            datasets: [
+              {
+                data: Object.values(data),
+                backgroundColor: colors,
+                borderWidth: 2,
+                borderColor: bg,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            cutout: "50%",
+            plugins: {
+              legend: {
+                position: "right",
+                labels: {
+                  color: dimColor,
+                  font: { size: 9 },
+                  padding: 5,
+                  boxWidth: 9,
+                },
+              },
+              tooltip: { callbacks: { label: (c) => ` ${c.label}: ${c.raw}` } },
+            },
+          },
+        });
+      }
+
+      function buildLine(id, labels, values, lineColor, dimColor, bg) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                data: values,
+                borderColor: lineColor,
+                backgroundColor: "rgba(0,164,67,0.12)",
+                pointBackgroundColor: lineColor,
+                pointRadius: 4,
+                fill: true,
+                tension: 0.3,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                ticks: { color: dimColor, font: { size: 9 }, maxRotation: 45 },
+                grid: { color: GRID_COLOR },
+              },
+              y: {
+                ticks: { color: dimColor, font: { size: 9 } },
+                grid: { color: GRID_COLOR },
+                beginAtZero: true,
+              },
+            },
+          },
+        });
+      }
+
+      function buildBar(id, data, color, dimColor, bg) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: Object.keys(data),
+            datasets: [
+              {
+                data: Object.values(data),
+                backgroundColor: color,
+                borderRadius: 4,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                ticks: { color: dimColor, font: { size: 9 } },
+                grid: { color: GRID_COLOR },
+              },
+              y: {
+                ticks: { color: dimColor, font: { size: 9 } },
+                grid: { color: GRID_COLOR },
+                beginAtZero: true,
+              },
+            },
+          },
+        });
+      }
+
+      function buildHorizBar(id, data, colors, dimColor, bg) {
+        const ctx = document.getElementById(id).getContext("2d");
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: Object.keys(data).map((l) =>
+              l.length > 22 ? l.slice(0, 22) + "…" : l,
+            ),
+            datasets: [
+              {
+                data: Object.values(data),
+                backgroundColor: colors,
+                borderRadius: 4,
+              },
+            ],
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                ticks: { color: dimColor, font: { size: 9 } },
+                grid: { color: GRID_COLOR },
+                beginAtZero: true,
+              },
+              y: {
+                ticks: { color: dimColor, font: { size: 9 } },
+                grid: { color: GRID_COLOR },
+              },
+            },
+          },
+        });
+      }
+    </script>
+  </body>
+</html>
